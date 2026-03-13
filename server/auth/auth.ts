@@ -1,8 +1,21 @@
 import session from "express-session";
-import type { Express, RequestHandler } from "express";
+import type { Express, Request, RequestHandler } from "express";
 import connectPg from "connect-pg-simple";
 import bcrypt from "bcryptjs";
 import { authStorage } from "./storage";
+import type { User } from "@shared/models/auth";
+
+declare module "express-session" {
+  interface SessionData {
+    userId: string;
+  }
+}
+
+declare module "express" {
+  interface Request {
+    user?: User;
+  }
+}
 
 export function getSession() {
   const sessionTtl = 7 * 24 * 60 * 60 * 1000;
@@ -27,7 +40,7 @@ export function getSession() {
   });
 }
 
-function regenerateSession(req: any): Promise<void> {
+function regenerateSession(req: Request): Promise<void> {
   return new Promise((resolve, reject) => {
     const userId = req.session.userId;
     req.session.regenerate((err: Error | null) => {
@@ -65,7 +78,7 @@ export async function setupAuth(app: Express) {
         lastName: lastName || null,
       });
 
-      (req.session as any).userId = user.id;
+      req.session.userId = user.id;
       await regenerateSession(req);
       const { passwordHash: _, ...safeUser } = user;
       res.status(201).json(safeUser);
@@ -92,7 +105,7 @@ export async function setupAuth(app: Express) {
         return res.status(401).json({ message: "Invalid email or password" });
       }
 
-      (req.session as any).userId = user.id;
+      req.session.userId = user.id;
       await regenerateSession(req);
       const { passwordHash, ...safeUser } = user;
       res.json(safeUser);
@@ -108,17 +121,10 @@ export async function setupAuth(app: Express) {
       res.json({ success: true });
     });
   });
-
-  app.get("/api/logout", (req, res) => {
-    req.session.destroy((err) => {
-      if (err) console.error("Logout error:", err);
-      res.redirect("/");
-    });
-  });
 }
 
 export const isAuthenticated: RequestHandler = async (req, res, next) => {
-  const userId = (req.session as any)?.userId;
+  const userId = req.session?.userId;
   if (!userId) {
     return res.status(401).json({ message: "Unauthorized" });
   }
@@ -128,6 +134,6 @@ export const isAuthenticated: RequestHandler = async (req, res, next) => {
     return res.status(401).json({ message: "Unauthorized" });
   }
 
-  (req as any).user = user;
+  req.user = user;
   next();
 };
