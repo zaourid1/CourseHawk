@@ -27,7 +27,7 @@ export function getSession() {
     tableName: "sessions",
   });
   return session({
-    secret: process.env.SESSION_SECRET!,
+    secret: process.env.SESSION_SECRET || "dev-secret-change-this",
     store: sessionStore,
     resave: false,
     saveUninitialized: false,
@@ -37,6 +37,7 @@ export function getSession() {
       sameSite: "lax",
       maxAge: sessionTtl,
     },
+    proxy: process.env.NODE_ENV === "production",
   });
 }
 

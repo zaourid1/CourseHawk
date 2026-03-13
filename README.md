@@ -48,7 +48,7 @@ cd coursewise
 npm install
 
 # 3. Copy environment variables and fill in your values
-cp .env.example .env
+cp .env .env
 
 # 4. Push the database schema
 npm run db:push

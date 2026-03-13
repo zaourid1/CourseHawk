@@ -1,0 +1,13 @@
+
+> rest-express@1.0.0 dev
+> NODE_ENV=development tsx server/index.ts
+
+[1G[0K8:39:45 AM [express] serving on port 5000
+
+A PostCSS plugin did not pass the `from` option to `postcss.parse`. This may cause imported assets to be incorrectly transformed. If you've recently added a PostCSS plugin that raised this warning, please contact the package author to fix the issue.
+8:39:47 AM [express] GET /api/auth/user 401 in 2ms :: {"message":"Unauthorized"}
+8:39:49 AM [express] GET /api/auth/user 401 in 1ms :: {"message":"Unauthorized"}
+8:40:34 AM [express] POST /api/auth/register 201 in 179ms :: {"id":"1bf422ff-492f-4d64-a0ac-73ad65deea2a","email":"newuser@test.com","firstName":"Test","lastName":"User","profileImageUrl":null,"createdAt":"2026-03-13T08:40:34.365Z","updatedAt":"2026-03-13T08:40:34.365Z"}
+8:40:34 AM [express] GET /api/plans 200 in 12ms :: []
+8:40:34 AM [express] GET /api/requirements 200 in 44ms :: [{"id":17,"userId":"1bf422ff-492f-4d64-a0ac-73ad65deea2a","category":"Core","requiredCredits":24,"completedCredits":0,"description":"Required computer science courses"},{"id":18,"userId":"1bf422ff-492f-4d64-a0ac-73ad65deea2a","category":"Mathematics","requiredCredits":17,"completedCredits":0,"description":"Math and statistics courses"},{"id":19,"userId":"1bf422ff-492f-4d64-a0ac-73ad65deea2a","category":"Elective","requiredCredits":18,"completedCredits":0,"description":"Technical electives in your focus area"},{"id":20,"userId":"1bf422ff-492f-4d64-a0ac-73ad65deea2a","category":"General Education","requiredCredits":15,"completedCredits":0,"description":"Humanities, social sciences, and communication"}]
+8:40:34 AM [express] GET /api/stats 200 in 39ms :: {"totalCredits":120,"completedCredits":0,"completedCourses":0,"upcomingCourses":0}

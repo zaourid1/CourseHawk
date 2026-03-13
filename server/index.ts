@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
@@ -90,16 +91,10 @@ const isDirectRun = import.meta.url === `file://${process.argv[1]}` ||
 if (isDirectRun) {
   (async () => {
     await bootstrap();
-    const port = parseInt(process.env.PORT || "5000", 10);
-    httpServer.listen(
-      {
-        port,
-        host: "0.0.0.0",
-        reusePort: true,
-      },
-      () => {
-        log(`serving on port ${port}`);
-      },
-    );
+    const port = parseInt(process.env.PORT || "5173", 10);
+
+    httpServer.listen(port, () => {
+      log(`serving on port ${port}`);
+    });
   })();
 }

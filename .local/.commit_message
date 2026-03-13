@@ -1,0 +1,29 @@
+Make CourseWise portable: remove all Replit-specific dependencies, add Vercel support
+
+Task: Make project Git/IDE-exportable, Vercel-deployable, with no Replit references
+
+Changes:
+- Auth: Replaced Replit OIDC auth with standard email/password auth using
+  bcrypt + express-session. Added POST /api/auth/register, POST /api/auth/login,
+  POST /api/auth/logout, GET /api/auth/user endpoints. Session hardened with
+  sameSite=lax, session regeneration on login/register.
+- Auth directory: Moved from server/replit_integrations/auth/ to server/auth/
+  and deleted the entire server/replit_integrations/ directory.
+- OpenAI: Changed from AI_INTEGRATIONS_OPENAI_API_KEY/BASE_URL to standard
+  OPENAI_API_KEY. Changed model from gpt-5.1 to gpt-4o. Made initialization
+  lazy so server starts even without the key set.
+- Vite: Removed @replit/vite-plugin-runtime-error-modal,
+  @replit/vite-plugin-cartographer, @replit/vite-plugin-dev-banner imports
+  and REPL_ID env check from vite.config.ts.
+- Users table: Added passwordHash column to shared/models/auth.ts schema.
+- Frontend: Replaced OAuth redirect buttons with email/password login/register
+  form on landing page. Updated useAuth hook with login, register, and
+  POST-based logout mutations.
+- Vercel: Created vercel.json with build config and api/index.ts serverless
+  entry point that wraps the Express app.
+- Created README.md with setup, env vars, local dev, and Vercel deploy guide.
+- Created .env.example with DATABASE_URL, SESSION_SECRET, OPENAI_API_KEY.
+- Updated .gitignore with .env and .env.local.
+
+Note: Three @replit/vite-plugin-* packages remain in package.json devDependencies
+(the system prevented removal) but are no longer imported or used anywhere.
