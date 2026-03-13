@@ -16,18 +16,17 @@ Preferred communication style: Simple, everyday language.
 - **State Management**: TanStack React Query for server state, React context for UI state (theme, auth)
 - **UI Components**: shadcn/ui component library built on Radix UI primitives
 - **Styling**: Tailwind CSS with custom theme configuration supporting light/dark modes
-- **Build Tool**: Vite with custom plugins for Replit integration
+- **Build Tool**: Vite
 
 The frontend follows a page-based structure with shared components. Main pages include Dashboard, Courses, Planner, Advisor, and Eligibility Report. Authentication state is managed through a custom `useAuth` hook that communicates with the backend session.
 
 ### Backend Architecture
 - **Framework**: Express.js with TypeScript
 - **API Pattern**: RESTful JSON APIs with `/api` prefix
-- **Authentication**: Replit Auth integration using OpenID Connect with Passport.js
-- **Session Management**: PostgreSQL-backed sessions via connect-pg-simple
-- **AI Integration**: OpenAI API accessed through Replit AI Integrations for the advisor chatbot
+- **Authentication**: Email/password auth with bcrypt password hashing and express-session (PostgreSQL-backed sessions via connect-pg-simple)
+- **AI Integration**: OpenAI API (GPT-4o) for the advisor chatbot with streaming responses
 
-The server uses a modular structure with separate files for routes, storage operations, and integrations. The storage layer (`storage.ts`) provides an abstraction over database operations for courses, requirements, completed courses, semester plans, and advisor chats.
+The server uses a modular structure with separate files for routes, storage operations, and auth. The storage layer (`storage.ts`) provides an abstraction over database operations for courses, requirements, completed courses, semester plans, and advisor chats.
 
 ### Data Storage
 - **Database**: PostgreSQL with Drizzle ORM
@@ -35,7 +34,7 @@ The server uses a modular structure with separate files for routes, storage oper
 - **Migrations**: Drizzle Kit with `db:push` command for schema synchronization
 
 Key database tables:
-- `users` and `sessions` - Authentication (mandatory for Replit Auth)
+- `users` and `sessions` - Authentication
 - `courses` - Course catalog with prerequisites, credits, and categories
 - `requirements` - Degree requirements by category with credit tracking
 - `completed_courses` - User's completed course history
@@ -47,6 +46,7 @@ Key database tables:
 - **Development**: `tsx` for TypeScript execution with Vite dev server
 - **Production Build**: Custom build script using esbuild for server bundling and Vite for client
 - **Output**: Server compiled to `dist/index.cjs`, client to `dist/public/`
+- **Vercel**: `vercel.json` and `api/index.ts` entry point for serverless deployment
 
 ## External Dependencies
 
@@ -55,13 +55,13 @@ Key database tables:
 - Uses `pg` driver with Drizzle ORM
 
 ### Authentication
-- **Replit Auth**: OpenID Connect authentication with automatic user provisioning
-- Requires `ISSUER_URL`, `REPL_ID`, and `SESSION_SECRET` environment variables
+- Email/password with bcrypt + express-session
+- Requires `SESSION_SECRET` environment variable
 
 ### AI Services
-- **OpenAI API**: Accessed through Replit AI Integrations
-- Requires `AI_INTEGRATIONS_OPENAI_API_KEY` and `AI_INTEGRATIONS_OPENAI_BASE_URL`
-- Used for advisor chatbot responses and potential voice features
+- **OpenAI API**: Standard OpenAI SDK
+- Requires `OPENAI_API_KEY` environment variable
+- Used for advisor chatbot responses (GPT-4o with streaming)
 
 ### UI Dependencies
 - Full shadcn/ui component suite (Radix UI primitives)

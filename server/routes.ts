@@ -1,13 +1,14 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
+import { setupAuth, registerAuthRoutes, isAuthenticated } from "./auth";
 import OpenAI from "openai";
 
-const openai = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-});
+function getOpenAI() {
+  return new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY,
+  });
+}
 
 export async function registerRoutes(
   httpServer: Server,
@@ -20,10 +21,9 @@ export async function registerRoutes(
   // Seed courses on startup
   await storage.seedCourses();
 
-  // Helper to get user ID from request
   const getUserId = (req: Request): string => {
-    const user = req.user as any;
-    return user?.claims?.sub || "";
+    const user = (req as any).user;
+    return user?.id || "";
   };
 
   // Stats
@@ -337,8 +337,9 @@ Guidelines:
       res.setHeader("Connection", "keep-alive");
 
       // Stream response from OpenAI
+      const openai = getOpenAI();
       const stream = await openai.chat.completions.create({
-        model: "gpt-5.1",
+        model: "gpt-4o",
         messages: [
           { role: "system", content: systemPrompt },
           ...messages,
