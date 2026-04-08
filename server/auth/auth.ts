@@ -27,7 +27,13 @@ export function getSession() {
     tableName: "sessions",
   });
   return session({
-    secret: process.env.SESSION_SECRET || "dev-secret-change-this",
+    secret: (() => {
+      const secret = process.env.SESSION_SECRET;
+      if (!secret && process.env.NODE_ENV === "production") {
+        throw new Error("SESSION_SECRET environment variable is required in production");
+      }
+      return secret || "dev-secret-change-this";
+    })(),
     store: sessionStore,
     resave: false,
     saveUninitialized: false,
@@ -66,14 +72,20 @@ export async function setupAuth(app: Express) {
         return res.status(400).json({ message: "Email and password are required" });
       }
 
-      const existing = await authStorage.getUserByEmail(email);
+      const normalizedEmail = email.trim().toLowerCase();
+
+      if (typeof password !== "string" || password.length < 8) {
+        return res.status(400).json({ message: "Password must be at least 8 characters" });
+      }
+
+      const existing = await authStorage.getUserByEmail(normalizedEmail);
       if (existing) {
         return res.status(409).json({ message: "An account with this email already exists" });
       }
 
       const passwordHash = await bcrypt.hash(password, 10);
       const user = await authStorage.upsertUser({
-        email,
+        email: normalizedEmail,
         passwordHash,
         firstName: firstName || null,
         lastName: lastName || null,
@@ -96,7 +108,7 @@ export async function setupAuth(app: Express) {
         return res.status(400).json({ message: "Email and password are required" });
       }
 
-      const user = await authStorage.getUserByEmail(email);
+      const user = await authStorage.getUserByEmail(email.trim().toLowerCase());
       if (!user || !user.passwordHash) {
         return res.status(401).json({ message: "Invalid email or password" });
       }

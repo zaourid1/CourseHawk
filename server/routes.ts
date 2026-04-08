@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./auth";
 import OpenAI from "openai";
+import { z } from "zod";
 
 function getOpenAI() {
   return new OpenAI({
@@ -23,7 +24,17 @@ export async function registerRoutes(
 
   const getUserId = (req: Request): string => {
     const user = (req as any).user;
-    return user?.id || "";
+    if (!user?.id) {
+      throw new Error("User not authenticated");
+    }
+    return user.id;
+  };
+
+  /** Parse and validate a numeric route parameter. Returns null if invalid. */
+  const parseId = (value: string | string[]): number | null => {
+    const str = Array.isArray(value) ? value[0] : value;
+    const id = parseInt(str, 10);
+    return isNaN(id) ? null : id;
   };
 
   // Stats
@@ -110,13 +121,18 @@ export async function registerRoutes(
   app.post("/api/completed-courses", isAuthenticated, async (req: Request, res: Response) => {
     try {
       const userId = getUserId(req);
-      const { courseId, grade, semester, year } = req.body;
+      const parsed = z.object({
+        courseId: z.number().int().positive(),
+        grade: z.string().max(5).optional(),
+        semester: z.string().max(20).optional(),
+        year: z.number().int().optional(),
+      }).safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid input", details: parsed.error.flatten() });
+      }
       const completed = await storage.addCompletedCourse({
         userId,
-        courseId,
-        grade,
-        semester,
-        year,
+        ...parsed.data,
       });
       res.status(201).json(completed);
     } catch (error) {
@@ -127,7 +143,13 @@ export async function registerRoutes(
 
   app.delete("/api/completed-courses/:id", isAuthenticated, async (req: Request, res: Response) => {
     try {
-      const id = parseInt(req.params.id);
+      const userId = getUserId(req);
+      const id = parseId(req.params.id);
+      if (!id) return res.status(400).json({ error: "Invalid ID" });
+
+      const owns = await storage.userOwnsCompletedCourse(userId, id);
+      if (!owns) return res.status(404).json({ error: "Completed course not found" });
+
       await storage.removeCompletedCourse(id);
       res.status(204).send();
     } catch (error) {
@@ -151,12 +173,17 @@ export async function registerRoutes(
   app.post("/api/plans", isAuthenticated, async (req: Request, res: Response) => {
     try {
       const userId = getUserId(req);
-      const { name, semester, year } = req.body;
+      const parsed = z.object({
+        name: z.string().min(1).max(200),
+        semester: z.string().min(1).max(20),
+        year: z.number().int().min(2000).max(2100),
+      }).safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid input", details: parsed.error.flatten() });
+      }
       const plan = await storage.createPlan({
         userId,
-        name,
-        semester,
-        year,
+        ...parsed.data,
         isActive: true,
       });
       // Set as active plan
@@ -170,7 +197,13 @@ export async function registerRoutes(
 
   app.delete("/api/plans/:id", isAuthenticated, async (req: Request, res: Response) => {
     try {
-      const id = parseInt(req.params.id);
+      const userId = getUserId(req);
+      const id = parseId(req.params.id);
+      if (!id) return res.status(400).json({ error: "Invalid ID" });
+
+      const owns = await storage.userOwnsPlan(userId, id);
+      if (!owns) return res.status(404).json({ error: "Plan not found" });
+
       await storage.deletePlan(id);
       res.status(204).send();
     } catch (error) {
@@ -182,7 +215,12 @@ export async function registerRoutes(
   app.patch("/api/plans/:id/activate", isAuthenticated, async (req: Request, res: Response) => {
     try {
       const userId = getUserId(req);
-      const planId = parseInt(req.params.id);
+      const planId = parseId(req.params.id);
+      if (!planId) return res.status(400).json({ error: "Invalid ID" });
+
+      const owns = await storage.userOwnsPlan(userId, planId);
+      if (!owns) return res.status(404).json({ error: "Plan not found" });
+
       await storage.setActivePlan(userId, planId);
       res.json({ success: true });
     } catch (error) {
@@ -193,14 +231,25 @@ export async function registerRoutes(
 
   app.post("/api/plans/:id/courses", isAuthenticated, async (req: Request, res: Response) => {
     try {
-      const planId = parseInt(req.params.id);
-      const { courseId, crn, professorName, schedule } = req.body;
+      const userId = getUserId(req);
+      const planId = parseId(req.params.id);
+      if (!planId) return res.status(400).json({ error: "Invalid ID" });
+
+      const owns = await storage.userOwnsPlan(userId, planId);
+      if (!owns) return res.status(404).json({ error: "Plan not found" });
+
+      const parsed = z.object({
+        courseId: z.number().int().positive(),
+        crn: z.string().max(20).optional(),
+        professorName: z.string().max(200).optional(),
+        schedule: z.string().max(200).optional(),
+      }).safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid input", details: parsed.error.flatten() });
+      }
       const planCourse = await storage.addCourseToPlan({
         planId,
-        courseId,
-        crn,
-        professorName,
-        schedule,
+        ...parsed.data,
       });
       res.status(201).json(planCourse);
     } catch (error) {
@@ -211,7 +260,14 @@ export async function registerRoutes(
 
   app.delete("/api/plans/:planId/courses/:courseId", isAuthenticated, async (req: Request, res: Response) => {
     try {
-      const planCourseId = parseInt(req.params.courseId);
+      const userId = getUserId(req);
+      const planId = parseId(req.params.planId);
+      const planCourseId = parseId(req.params.courseId);
+      if (!planId || !planCourseId) return res.status(400).json({ error: "Invalid ID" });
+
+      const owns = await storage.userOwnsPlan(userId, planId);
+      if (!owns) return res.status(404).json({ error: "Plan not found" });
+
       await storage.removeCourseFromPlan(planCourseId);
       res.status(204).send();
     } catch (error) {
@@ -234,11 +290,14 @@ export async function registerRoutes(
 
   app.get("/api/advisor/chats/:id", isAuthenticated, async (req: Request, res: Response) => {
     try {
-      const id = parseInt(req.params.id);
+      const userId = getUserId(req);
+      const id = parseId(req.params.id);
+      if (!id) return res.status(400).json({ error: "Invalid ID" });
+
+      const owns = await storage.userOwnsChat(userId, id);
+      if (!owns) return res.status(404).json({ error: "Chat not found" });
+
       const chat = await storage.getAdvisorChat(id);
-      if (!chat) {
-        return res.status(404).json({ error: "Chat not found" });
-      }
       res.json(chat);
     } catch (error) {
       console.error("Error fetching advisor chat:", error);
@@ -249,10 +308,15 @@ export async function registerRoutes(
   app.post("/api/advisor/chats", isAuthenticated, async (req: Request, res: Response) => {
     try {
       const userId = getUserId(req);
-      const { title } = req.body;
+      const parsed = z.object({
+        title: z.string().max(200).optional(),
+      }).safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid input", details: parsed.error.flatten() });
+      }
       const chat = await storage.createAdvisorChat({
         userId,
-        title: title || "New Chat",
+        title: parsed.data.title || "New Chat",
       });
       res.status(201).json(chat);
     } catch (error) {
@@ -263,7 +327,13 @@ export async function registerRoutes(
 
   app.delete("/api/advisor/chats/:id", isAuthenticated, async (req: Request, res: Response) => {
     try {
-      const id = parseInt(req.params.id);
+      const userId = getUserId(req);
+      const id = parseId(req.params.id);
+      if (!id) return res.status(400).json({ error: "Invalid ID" });
+
+      const owns = await storage.userOwnsChat(userId, id);
+      if (!owns) return res.status(404).json({ error: "Chat not found" });
+
       await storage.deleteAdvisorChat(id);
       res.status(204).send();
     } catch (error) {
@@ -276,8 +346,19 @@ export async function registerRoutes(
   app.post("/api/advisor/chats/:id/messages", isAuthenticated, async (req: Request, res: Response) => {
     try {
       const userId = getUserId(req);
-      const chatId = parseInt(req.params.id);
-      const { content } = req.body;
+      const chatId = parseId(req.params.id);
+      if (!chatId) return res.status(400).json({ error: "Invalid ID" });
+
+      const owns = await storage.userOwnsChat(userId, chatId);
+      if (!owns) return res.status(404).json({ error: "Chat not found" });
+
+      const parsed = z.object({
+        content: z.string().min(1).max(10000),
+      }).safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid input", details: parsed.error.flatten() });
+      }
+      const { content } = parsed.data;
 
       // Save user message
       await storage.addAdvisorMessage({

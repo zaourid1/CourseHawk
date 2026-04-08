@@ -75,6 +75,11 @@ export interface IStorage {
     upcomingCourses: number;
   }>;
 
+  // Ownership checks
+  userOwnsCompletedCourse(userId: string, id: number): Promise<boolean>;
+  userOwnsPlan(userId: string, planId: number): Promise<boolean>;
+  userOwnsChat(userId: string, chatId: number): Promise<boolean>;
+
   // Seed
   seedCourses(): Promise<void>;
   seedRequirements(userId: string): Promise<void>;
@@ -299,6 +304,22 @@ class DatabaseStorage implements IStorage {
       completedCourses: completed.length,
       upcomingCourses: activePlan?.courses.length || 0,
     };
+  }
+
+  // Ownership checks
+  async userOwnsCompletedCourse(userId: string, id: number): Promise<boolean> {
+    const [record] = await db.select().from(completedCourses).where(and(eq(completedCourses.id, id), eq(completedCourses.userId, userId)));
+    return !!record;
+  }
+
+  async userOwnsPlan(userId: string, planId: number): Promise<boolean> {
+    const [record] = await db.select().from(semesterPlans).where(and(eq(semesterPlans.id, planId), eq(semesterPlans.userId, userId)));
+    return !!record;
+  }
+
+  async userOwnsChat(userId: string, chatId: number): Promise<boolean> {
+    const [record] = await db.select().from(advisorChats).where(and(eq(advisorChats.id, chatId), eq(advisorChats.userId, userId)));
+    return !!record;
   }
 
   // Seed data
